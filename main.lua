@@ -1,15 +1,17 @@
 -- ============================================
--- KAIRO DRILL V32 - SEAT EXIT FIX (ANTI DELAY)
--- Reset Velocity & PlatformStand saat turun
+-- KAIRO DRILL V39 - FIX TELEPORT CHECKPOINT
+-- Scan Checkpoint, Zone, & ProximityPrompt
 -- ============================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local VirtualUser = game:GetService("VirtualUser")
-local Lighting = game:GetService("Lighting")
 local LP = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
+
+local VirtualUser, Lighting
+pcall(function() VirtualUser = game:GetService("VirtualUser") end)
+pcall(function() Lighting = game:GetService("Lighting") end)
 
 local State = { Drill = false, Godmode = false, Noclip = false, FastFall = false, AutoMine = false, AntiStun = false, AutoEquip = false, HitboxMob = false, HitboxSize = 10, Fullbright = false, WalkSpeedOn = false, JumpPowerOn = false, CustomWalkSpeed = 50, CustomJumpPower = 100, Speed = 400 }
 
@@ -56,7 +58,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(0, 150, 1, 0)
 Title.Position = UDim2.new(0, 15, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "KAIRO // DRILLBETA"
+Title.Text = "KAIRO // FINAL"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 12
@@ -72,14 +74,7 @@ ClockLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
 ClockLabel.Font = Enum.Font.GothamBold
 ClockLabel.TextSize = 13
 ClockLabel.Parent = Header
-
-task.spawn(function()
-    while task.wait(1) do
-        if ClockLabel and ClockLabel.Parent then
-            ClockLabel.Text = os.date("%H:%M:%S")
-        end
-    end
-end)
+task.spawn(function() while task.wait(1) do if ClockLabel and ClockLabel.Parent then ClockLabel.Text = os.date("%H:%M:%S") end end end)
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 30, 0, 30)
@@ -157,9 +152,7 @@ local function CreateTab(name, order)
             end
         end
         for _, child in ipairs(ContentArea:GetChildren()) do
-            if child:IsA("ScrollingFrame") then
-                child.Visible = false
-            end
+            if child:IsA("ScrollingFrame") then child.Visible = false end
         end
         btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
         btn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -171,6 +164,7 @@ end
 local pageMovement, btnMovement = CreateTab("Movement", 1)
 local pageCombat, btnCombat = CreateTab("Combat", 2)
 local pageVisual, btnVisual = CreateTab("Visual", 3)
+local pageTeleport, btnTeleport = CreateTab("Teleport", 4)
 
 local function AddToggle(parentPage, text, key, callback)
     local container = Instance.new("TextButton")
@@ -220,179 +214,108 @@ local function AddToggle(parentPage, text, key, callback)
     end)
 end
 
+local function AddButton(parentPage, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 35)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    btn.Text = " " .. text
+    btn.TextColor3 = Color3.fromRGB(255, 200, 100)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = parentPage
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseButton1Click:Connect(callback)
+end
+
+-- ==== FITUR MOVEMENT ====
 AddToggle(pageMovement, "Fast Drill", "Drill")
 AddToggle(pageMovement, "Noclip", "Noclip")
 AddToggle(pageMovement, "Fast Fall", "FastFall")
 AddToggle(pageMovement, "Auto Equip", "AutoEquip")
 AddToggle(pageMovement, "Anti-Stun", "AntiStun")
 
--- WalkSpeed
-local wsContainer = Instance.new("Frame")
-wsContainer.Size = UDim2.new(1, 0, 0, 75)
-wsContainer.BackgroundTransparency = 1
-wsContainer.Parent = pageMovement
+-- WalkSpeed & JumpPower
+local function CreateInputToggle(parent, text, keyState, keyNum, defaultNum)
+    local c = Instance.new("Frame")
+    c.Size = UDim2.new(1, 0, 0, 75)
+    c.BackgroundTransparency = 1
+    c.Parent = parent
+    local t = Instance.new("TextButton")
+    t.Size = UDim2.new(1, 0, 0, 35)
+    t.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+    t.Text = ""
+    t.Parent = c
+    Instance.new("UICorner", t).CornerRadius = UDim.new(0, 6)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -50, 1, 0)
+    l.Position = UDim2.new(0, 10, 0, 0)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = Color3.fromRGB(200, 200, 200)
+    l.Font = Enum.Font.Gotham
+    l.TextSize = 12
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = t
+    local s = Instance.new("Frame")
+    s.Size = UDim2.new(0, 34, 0, 18)
+    s.Position = UDim2.new(1, -44, 0.5, -9)
+    s.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    s.Parent = t
+    Instance.new("UICorner", s).CornerRadius = UDim.new(1, 0)
+    local ci = Instance.new("Frame")
+    ci.Size = UDim2.new(0, 14, 0, 14)
+    ci.Position = UDim2.new(0, 2, 0.5, -7)
+    ci.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+    ci.Parent = s
+    Instance.new("UICorner", ci).CornerRadius = UDim.new(1, 0)
+    local i = Instance.new("TextBox")
+    i.Size = UDim2.new(1, 0, 0, 30)
+    i.Position = UDim2.new(0, 0, 0, 40)
+    i.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+    i.Text = "Val: " .. tostring(defaultNum)
+    i.TextColor3 = Color3.fromRGB(255, 200, 100)
+    i.Font = Enum.Font.Gotham
+    i.TextSize = 12
+    i.Visible = false
+    i.Parent = c
+    Instance.new("UICorner", i).CornerRadius = UDim.new(0, 6)
 
-local wsToggle = Instance.new("TextButton")
-wsToggle.Size = UDim2.new(1, 0, 0, 35)
-wsToggle.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
-wsToggle.Text = ""
-wsToggle.Parent = wsContainer
-Instance.new("UICorner", wsToggle).CornerRadius = UDim.new(0, 6)
+    t.MouseButton1Click:Connect(function()
+        State[keyState] = not State[keyState]
+        if State[keyState] then
+            s.BackgroundColor3 = Color3.fromRGB(0, 150, 50)
+            ci.Position = UDim2.new(1, -16, 0.5, -7)
+            ci.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            i.Visible = true
+        else
+            s.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            ci.Position = UDim2.new(0, 2, 0.5, -7)
+            ci.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+            i.Visible = false
+        end
+    end)
 
-local wsLabel = Instance.new("TextLabel")
-wsLabel.Size = UDim2.new(1, -50, 1, 0)
-wsLabel.Position = UDim2.new(0, 10, 0, 0)
-wsLabel.BackgroundTransparency = 1
-wsLabel.Text = "WalkSpeed"
-wsLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-wsLabel.Font = Enum.Font.Gotham
-wsLabel.TextSize = 12
-wsLabel.TextXAlignment = Enum.TextXAlignment.Left
-wsLabel.Parent = wsToggle
+    i.FocusLost:Connect(function()
+        local num = tonumber(i.Text:match("%d+"))
+        if num and num > 0 and num <= 500 then
+            State[keyNum] = num
+            i.Text = "Val: " .. tostring(num)
+        else
+            i.Text = "Val: " .. tostring(State[keyNum])
+        end
+    end)
+end
 
-local wsSwitch = Instance.new("Frame")
-wsSwitch.Size = UDim2.new(0, 34, 0, 18)
-wsSwitch.Position = UDim2.new(1, -44, 0.5, -9)
-wsSwitch.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-wsSwitch.Parent = wsToggle
-Instance.new("UICorner", wsSwitch).CornerRadius = UDim.new(1, 0)
+CreateInputToggle(pageMovement, "WalkSpeed", "WalkSpeedOn", "CustomWalkSpeed", 50)
+CreateInputToggle(pageMovement, "JumpPower", "JumpPowerOn", "CustomJumpPower", 100)
 
-local wsCircle = Instance.new("Frame")
-wsCircle.Size = UDim2.new(0, 14, 0, 14)
-wsCircle.Position = UDim2.new(0, 2, 0.5, -7)
-wsCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
-wsCircle.Parent = wsSwitch
-Instance.new("UICorner", wsCircle).CornerRadius = UDim.new(1, 0)
-
-local wsInput = Instance.new("TextBox")
-wsInput.Size = UDim2.new(1, 0, 0, 30)
-wsInput.Position = UDim2.new(0, 0, 0, 40)
-wsInput.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-wsInput.Text = "Speed: " .. tostring(State.CustomWalkSpeed)
-wsInput.TextColor3 = Color3.fromRGB(255, 200, 100)
-wsInput.Font = Enum.Font.Gotham
-wsInput.TextSize = 12
-wsInput.Visible = false
-wsInput.Parent = wsContainer
-Instance.new("UICorner", wsInput).CornerRadius = UDim.new(0, 6)
-
-wsToggle.MouseButton1Click:Connect(function()
-    State.WalkSpeedOn = not State.WalkSpeedOn
-    if State.WalkSpeedOn then
-        wsSwitch.BackgroundColor3 = Color3.fromRGB(0, 150, 50)
-        wsCircle.Position = UDim2.new(1, -16, 0.5, -7)
-        wsCircle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        wsInput.Visible = true
-    else
-        wsSwitch.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        wsCircle.Position = UDim2.new(0, 2, 0.5, -7)
-        wsCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
-        wsInput.Visible = false
-    end
-end)
-
-wsInput.FocusLost:Connect(function()
-    local num = tonumber(wsInput.Text:match("%d+"))
-    if num and num > 0 and num <= 500 then
-        State.CustomWalkSpeed = num
-        wsInput.Text = "Speed: " .. tostring(num)
-    else
-        wsInput.Text = "Speed: " .. tostring(State.CustomWalkSpeed)
-    end
-end)
-
--- JumpPower
-local jpContainer = Instance.new("Frame")
-jpContainer.Size = UDim2.new(1, 0, 0, 75)
-jpContainer.BackgroundTransparency = 1
-jpContainer.Parent = pageMovement
-
-local jpToggle = Instance.new("TextButton")
-jpToggle.Size = UDim2.new(1, 0, 0, 35)
-jpToggle.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
-jpToggle.Text = ""
-jpToggle.Parent = jpContainer
-Instance.new("UICorner", jpToggle).CornerRadius = UDim.new(0, 6)
-
-local jpLabel = Instance.new("TextLabel")
-jpLabel.Size = UDim2.new(1, -50, 1, 0)
-jpLabel.Position = UDim2.new(0, 10, 0, 0)
-jpLabel.BackgroundTransparency = 1
-jpLabel.Text = "JumpPower"
-jpLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-jpLabel.Font = Enum.Font.Gotham
-jpLabel.TextSize = 12
-jpLabel.TextXAlignment = Enum.TextXAlignment.Left
-jpLabel.Parent = jpToggle
-
-local jpSwitch = Instance.new("Frame")
-jpSwitch.Size = UDim2.new(0, 34, 0, 18)
-jpSwitch.Position = UDim2.new(1, -44, 0.5, -9)
-jpSwitch.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-jpSwitch.Parent = jpToggle
-Instance.new("UICorner", jpSwitch).CornerRadius = UDim.new(1, 0)
-
-local jpCircle = Instance.new("Frame")
-jpCircle.Size = UDim2.new(0, 14, 0, 14)
-jpCircle.Position = UDim2.new(0, 2, 0.5, -7)
-jpCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
-jpCircle.Parent = jpSwitch
-Instance.new("UICorner", jpCircle).CornerRadius = UDim.new(1, 0)
-
-local jpInput = Instance.new("TextBox")
-jpInput.Size = UDim2.new(1, 0, 0, 30)
-jpInput.Position = UDim2.new(0, 0, 0, 40)
-jpInput.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-jpInput.Text = "Power: " .. tostring(State.CustomJumpPower)
-jpInput.TextColor3 = Color3.fromRGB(255, 200, 100)
-jpInput.Font = Enum.Font.Gotham
-jpInput.TextSize = 12
-jpInput.Visible = false
-jpInput.Parent = jpContainer
-Instance.new("UICorner", jpInput).CornerRadius = UDim.new(0, 6)
-
-jpToggle.MouseButton1Click:Connect(function()
-    State.JumpPowerOn = not State.JumpPowerOn
-    if State.JumpPowerOn then
-        jpSwitch.BackgroundColor3 = Color3.fromRGB(0, 150, 50)
-        jpCircle.Position = UDim2.new(1, -16, 0.5, -7)
-        jpCircle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        jpInput.Visible = true
-    else
-        jpSwitch.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        jpCircle.Position = UDim2.new(0, 2, 0.5, -7)
-        jpCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
-        jpInput.Visible = false
-    end
-end)
-
-jpInput.FocusLost:Connect(function()
-    local num = tonumber(jpInput.Text:match("%d+"))
-    if num and num > 0 and num <= 500 then
-        State.CustomJumpPower = num
-        jpInput.Text = "Power: " .. tostring(num)
-    else
-        jpInput.Text = "Power: " .. tostring(State.CustomJumpPower)
-    end
-end)
-
--- TP Vehicle (SMART)
-local tpDrillBtn = Instance.new("TextButton")
-tpDrillBtn.Size = UDim2.new(1, 0, 0, 35)
-tpDrillBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-tpDrillBtn.Text = "Teleport to Vehicle"
-tpDrillBtn.TextColor3 = Color3.fromRGB(255, 200, 100)
-tpDrillBtn.Font = Enum.Font.GothamBold
-tpDrillBtn.TextSize = 12
-tpDrillBtn.Parent = pageMovement
-Instance.new("UICorner", tpDrillBtn).CornerRadius = UDim.new(0, 6)
-
-tpDrillBtn.MouseButton1Click:Connect(function()
+-- ==== TELEPORT (DIPERBAIKI) ====
+AddButton(pageTeleport, "TP: Vehicle / Drill", function()
     local char = LP.Character
     if char and char:FindFirstChild("HumanoidRootPart") then
         local bestTarget = nil
         local shortestDist = math.huge
-        
         for _, obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("Model") and obj:FindFirstChildWhichIsA("VehicleSeat", true) then
                 local targetPart = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
@@ -405,42 +328,72 @@ tpDrillBtn.MouseButton1Click:Connect(function()
                 end
             end
         end
-        
-        if not bestTarget then
-            for _, obj in ipairs(workspace:GetDescendants()) do
-                local n = obj.Name:lower()
-                if obj:IsA("Model") and (n == "drill" or n == "vehicle" or n == "tank" or n == "car") then
-                    local targetPart = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-                    if targetPart then
-                        bestTarget = targetPart
-                        break
-                    end
-                end
-            end
-        end
-
-        if bestTarget then
-            char.HumanoidRootPart.CFrame = bestTarget.CFrame + Vector3.new(0, 5, 0)
-        end
+        if bestTarget then char.HumanoidRootPart.CFrame = bestTarget.CFrame + Vector3.new(0, 5, 0) end
     end
 end)
 
--- Fitur Combat & Visual
-AddToggle(pageCombat, "Godmode", "Godmode")
-AddToggle(pageCombat, "Auto Mine (Fix)", "AutoMine")
+-- FUNGSI TP CHECKPOINT BARU
+local function TeleportToCheckpoint()
+    local char = LP.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    -- 1. Coba cari Part/Model bernama Checkpoint / Zone
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        local name = obj.Name:lower()
+        if (name:find("checkpoint") or name:find("zone") or name:find("layer") or name:find("lapisan")) and (obj:IsA("BasePart") or obj:IsA("Model")) then
+            local pos = obj:IsA("BasePart") and obj.Position or (obj.PrimaryPart and obj.PrimaryPart.Position)
+            if pos and pos.Y < 500 then -- Pastiin bukan di langit-langit map
+                char.HumanoidRootPart.CFrame = CFrame.new(pos + Vector3.new(0, 5, 0))
+                return
+            end
+        end
+    end
+    
+    -- 2. Kalau nggak nemu nama, cari ProximityPrompt (Pemicu) di bawah tanah
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("ProximityPrompt") and obj.Parent then
+            local parentPart = obj.Parent
+            if parentPart:IsA("BasePart") and parentPart.Position.Y < 0 then
+                char.HumanoidRootPart.CFrame = CFrame.new(parentPart.Position + Vector3.new(0, 5, 0))
+                return
+            end
+        end
+    end
+end
 
+AddButton(pageTeleport, "TP: Lapisan Tanah (Checkpoint)", TeleportToCheckpoint)
+AddButton(pageTeleport, "TP: Shop / Toko", function() 
+    local char = LP.Character
+    if not char then return end
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if (obj.Name:lower():find("toko") or obj.Name:lower():find("shop")) and obj:IsA("BasePart") then
+            char.HumanoidRootPart.CFrame = obj.CFrame + Vector3.new(0, 5, 0)
+            break
+        end
+    end
+end)
+AddButton(pageTeleport, "TP: Surface (Ke Atas)", function()
+    local char = LP.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(0, 50, 0)
+    end
+end)
+
+-- ==== COMBAT & VISUAL ====
+AddToggle(pageCombat, "Godmode", "Godmode")
+AddToggle(pageCombat, "Auto Mine (Blink Fix)", "AutoMine")
+
+-- Hitbox Custom
 local hitboxToggleContainer = Instance.new("Frame")
 hitboxToggleContainer.Size = UDim2.new(1, 0, 0, 75)
 hitboxToggleContainer.BackgroundTransparency = 1
 hitboxToggleContainer.Parent = pageCombat
-
 local hitboxToggle = Instance.new("TextButton")
 hitboxToggle.Size = UDim2.new(1, 0, 0, 35)
 hitboxToggle.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
 hitboxToggle.Text = ""
 hitboxToggle.Parent = hitboxToggleContainer
 Instance.new("UICorner", hitboxToggle).CornerRadius = UDim.new(0, 6)
-
 local hbLabel = Instance.new("TextLabel")
 hbLabel.Size = UDim2.new(1, -50, 1, 0)
 hbLabel.Position = UDim2.new(0, 10, 0, 0)
@@ -451,21 +404,18 @@ hbLabel.Font = Enum.Font.Gotham
 hbLabel.TextSize = 12
 hbLabel.TextXAlignment = Enum.TextXAlignment.Left
 hbLabel.Parent = hitboxToggle
-
 local hbSwitch = Instance.new("Frame")
 hbSwitch.Size = UDim2.new(0, 34, 0, 18)
 hbSwitch.Position = UDim2.new(1, -44, 0.5, -9)
 hbSwitch.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
 hbSwitch.Parent = hitboxToggle
 Instance.new("UICorner", hbSwitch).CornerRadius = UDim.new(1, 0)
-
 local hbCircle = Instance.new("Frame")
 hbCircle.Size = UDim2.new(0, 14, 0, 14)
 hbCircle.Position = UDim2.new(0, 2, 0.5, -7)
 hbCircle.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
 hbCircle.Parent = hbSwitch
 Instance.new("UICorner", hbCircle).CornerRadius = UDim.new(1, 0)
-
 local hbInput = Instance.new("TextBox")
 hbInput.Size = UDim2.new(1, 0, 0, 30)
 hbInput.Position = UDim2.new(0, 0, 0, 40)
@@ -477,7 +427,6 @@ hbInput.TextSize = 12
 hbInput.Visible = false
 hbInput.Parent = hitboxToggleContainer
 Instance.new("UICorner", hbInput).CornerRadius = UDim.new(0, 6)
-
 hitboxToggle.MouseButton1Click:Connect(function()
     State.HitboxMob = not State.HitboxMob
     if State.HitboxMob then
@@ -493,7 +442,6 @@ hitboxToggle.MouseButton1Click:Connect(function()
         RevertHitbox()
     end
 end)
-
 hbInput.FocusLost:Connect(function()
     local num = tonumber(hbInput.Text:match("%d+"))
     if num and num > 0 and num <= 100 then
@@ -505,13 +453,10 @@ hbInput.FocusLost:Connect(function()
 end)
 
 AddToggle(pageVisual, "Fullbright (No Fog)", "Fullbright", function(isOn)
-    if isOn then
-        Lighting.FogEnd = 100000
-        Lighting.Brightness = 2
-    else
-        Lighting.FogEnd = 1000
-        Lighting.Brightness = 1
-    end
+    pcall(function()
+        if isOn then Lighting.FogEnd = 100000; Lighting.Brightness = 2 
+        else Lighting.FogEnd = 1000; Lighting.Brightness = 1 end
+    end)
 end)
 
 pcall(function() btnMovement.MouseButton1Click:Fire() end)
@@ -526,10 +471,7 @@ local OriginalSizes = {}
 local function RevertHitbox()
     for part, origSize in pairs(OriginalSizes) do
         if part and part.Parent then
-            pcall(function()
-                part.Size = origSize.size
-                part.Transparency = origSize.transparency
-            end)
+            pcall(function() part.Size = origSize.size; part.Transparency = origSize.transparency end)
         end
     end
     OriginalSizes = {}
@@ -551,4 +493,27 @@ local function LootDrops(hrp, originalPos)
     task.wait(0.3)
     if not hrp or not hrp.Parent then return end 
     local params = OverlapParams.new()
-    params.FilterType = Enum.RaycastFilterType
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {LP.Character}
+    local drops = workspace:GetPartBoundsInRadius(hrp.Position, 50, params)
+    for _, drop in ipairs(drops) do
+        local dropName = drop.Name:lower()
+        if drop:IsA("BasePart") and (dropName:find("coal") or dropName:find("ore") or dropName == "handle" or dropName:find("stone")) then
+            pcall(function()
+                drop.CFrame = hrp.CFrame
+                firetouchinterest(hrp, drop, 0)
+                task.wait(0.02)
+                firetouchinterest(hrp, drop, 1)
+            end)
+        end
+    end
+    if hrp and hrp.Parent then pcall(function() hrp.CFrame = originalPos end) end
+end
+
+local function StartHitbox()
+    if HitboxThread then task.cancel(HitboxThread) end
+    HitboxThread = task.spawn(function()
+        while task.wait(0.3) do
+            if not State.HitboxMob then continue end
+            local params = OverlapParams.new()
+            params.FilterType = Enum.RaycastFilterType.
